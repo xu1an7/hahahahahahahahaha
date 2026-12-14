@@ -1,0 +1,192 @@
+# -*- coding: utf-8 -*-
+"""
+安全貓狸－一起行動｜苗栗多路線交通查詢與推薦系統
+目前包含兩條路線，皆可選擇去程或回程。
+資料依小組目前查詢與整理結果建立；非即時交通資訊。
+"""
+
+ROUTES = {
+    "1": {
+        "name": "聯合大學 ↔ 苗栗火車站",
+        "start": "聯合大學",
+        "end": "苗栗火車站",
+        "options": [
+            {
+                "mode": "一般 YouBike",
+                "minutes": 25,
+                "cost": 0,
+                "availability": "有車即可借用，較有彈性",
+                "activity": "可以運動",
+                "fare_note": "前 30 分鐘 0 元"
+            },
+            {
+                "mode": "電輔 YouBike",
+                "minutes": 25,
+                "cost": 20,
+                "availability": "有車即可借用，較有彈性",
+                "activity": "騎乘較省力",
+                "fare_note": "依目前整理資料，前兩小時每 30 分鐘 20 元"
+            },
+            {
+                "mode": "公車",
+                "minutes": 20,
+                "cost": 25,
+                "availability": "需配合班次，不能隨時出發",
+                "activity": "不需自行騎車",
+                "fare_note": "約 25 元"
+            },
+            {
+                "mode": "計程車",
+                "minutes": 15,
+                "cost": 200,
+                "availability": "可隨時叫車，仍視車輛供應情況",
+                "activity": "較方便",
+                "fare_note": "約 200 元"
+            }
+        ],
+        "note": "以上時間及費用依小組提供的查詢資料整理。"
+    },
+    "2": {
+        "name": "聯合大學 ↔ 苗栗高鐵站",
+        "start": "聯合大學",
+        "end": "苗栗高鐵站",
+        "options": [
+            {
+                "mode": "一般 YouBike",
+                "minutes": 40,
+                "cost": 10,
+                "availability": "有車即可借用，較有彈性",
+                "activity": "可以運動",
+                "fare_note": "依目前整理資料，前 30 分鐘 0 元，第二個 30 分鐘 10 元"
+            },
+            {
+                "mode": "電輔 YouBike",
+                "minutes": 40,
+                "cost": 40,
+                "availability": "有車即可借用，較有彈性",
+                "activity": "騎乘較省力",
+                "fare_note": "依目前整理資料，每 30 分鐘 20 元；40 分鐘約 40 元"
+            },
+            {
+                "mode": "公車",
+                "minutes": 30,
+                "cost": 25,
+                "availability": "需配合班次，不能隨時出發",
+                "activity": "不需自行騎車",
+                "fare_note": "約 25 元"
+            },
+            {
+                "mode": "計程車",
+                "minutes": 22,
+                "cost": 450,
+                "availability": "可隨時叫車，仍視車輛供應情況",
+                "activity": "較方便",
+                "fare_note": "約 450 元"
+            }
+        ],
+        "note": "以上時間及費用依小組提供的查詢資料整理。"
+    }
+}
+
+def format_direction(route, direction):
+    if direction == "1":
+        return f"{route['start']} → {route['end']}"
+    return f"{route['end']} → {route['start']}"
+
+def show_options(route, direction):
+    print("\\n" + "=" * 88)
+    print("安全貓狸－一起行動｜交通方案比較")
+    print("=" * 88)
+    print("查詢路線：" + format_direction(route, direction))
+    print("-" * 88)
+    print(f"{'交通方式':<18}{'時間':<10}{'費用':<10}{'出發彈性':<28}")
+    print("-" * 88)
+    for item in route["options"]:
+        print(f"{item['mode']:<18}{str(item['minutes'])+' 分鐘':<10}{str(item['cost'])+' 元':<10}{item['availability']:<28}")
+        print("  費率／特點：" + item["fare_note"] + "；" + item["activity"])
+    print("-" * 88)
+    print(route["note"])
+    print("提醒：去程與回程目前先使用同一組估計時間及費用；實際路況、方向、班次與車輛可用量可能不同。")
+
+def get_recommendation(options, choice):
+    if choice == "1":
+        chosen = min(options, key=lambda x: x["cost"])
+        reason = "目前列出的方案中，費用最低。"
+    elif choice == "2":
+        chosen = min(options, key=lambda x: x["minutes"])
+        reason = "目前列出的方案中，預估時間最短。"
+    elif choice == "3":
+        max_time = max(x["minutes"] for x in options)
+        max_cost = max(x["cost"] for x in options)
+        chosen = min(options, key=lambda x: x["minutes"] / max_time + x["cost"] / max_cost)
+        reason = "將預估時間與費用標準化後各占一半，選出綜合分數最低的方案。"
+    elif choice == "4":
+        # 以不需自行騎車、體力負擔較低為優先；公車與計程車皆符合
+        low_effort = [x for x in options if x["mode"] in ("公車", "計程車")]
+        chosen = min(low_effort, key=lambda x: (x["cost"], x["minutes"]))
+        reason = "優先排除需要自行踩踏的自行車；在公車與計程車中，選擇費用較低的方案。"
+    else:
+        return None, None
+    return chosen, reason
+
+def main():
+    print("=" * 60)
+    print("              安全貓狸－一起行動")
+    print("                 苗栗交通小幫手")
+    print("=" * 60)
+
+    while True:
+        print("\\n【選擇路線】")
+        print("1. 聯合大學 ↔ 苗栗火車站")
+        print("2. 聯合大學 ↔ 苗栗高鐵站")
+        print("0. 離開系統")
+        route_choice = input("請輸入選項：").strip()
+
+        if route_choice == "0":
+            print("感謝使用安全貓狸－一起行動！")
+            break
+        if route_choice not in ROUTES:
+            print("沒有這個選項，請重新輸入。")
+            continue
+
+        route = ROUTES[route_choice]
+        print("\\n【選擇方向】")
+        print("1. " + route["start"] + " → " + route["end"])
+        print("2. " + route["end"] + " → " + route["start"])
+        direction = input("請輸入 1 或 2：").strip()
+        if direction not in ("1", "2"):
+            print("方向輸入錯誤，請重新選擇路線。")
+            continue
+
+        show_options(route, direction)
+
+        while True:
+            print("\\n【推薦條件】")
+            print("1. 最省錢")
+            print("2. 最快速")
+            print("3. 時間與費用折衷")
+            print("4. 不想騎車、比較省力")
+            print("5. 返回路線選單")
+            choice = input("請選擇：").strip()
+
+            if choice == "5":
+                break
+            if choice not in ("1", "2", "3", "4"):
+                print("選項無效，請重新輸入。")
+                continue
+
+            result, reason = get_recommendation(route["options"], choice)
+            print("\\n" + "=" * 52)
+            print("                  系統推薦結果")
+            print("=" * 52)
+            print("查詢方向：" + format_direction(route, direction))
+            print("推薦方式：" + result["mode"])
+            print(f"預估時間：{result['minutes']} 分鐘")
+            print(f"預估費用：約 {result['cost']} 元")
+            print("出發彈性：" + result["availability"])
+            print("推薦原因：" + reason)
+            print("費率說明：" + result["fare_note"])
+            print("=" * 52)
+
+if __name__ == "__main__":
+    main()
