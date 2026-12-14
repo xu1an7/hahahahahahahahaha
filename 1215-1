@@ -1,0 +1,102 @@
+# ==========================================
+# 安全貓狸－一起行動
+# 苗栗交通推薦系統
+# ==========================================
+
+print("=" * 42)
+print("       安全貓狸－一起行動")
+print("          苗栗交通小幫手")
+print("=" * 42)
+
+# 一、交通資料（苗栗火車站 → 聯合大學）
+transport_options = [
+    {
+        "name": "公車",
+        "time": 20,
+        "price": 25
+    },
+    {
+        "name": "計程車",
+        "time": 15,
+        "price": 200
+    },
+    {
+        "name": "腳踏車",
+        "time": 22,
+        "price": 30
+    }
+]
+
+# 二、輸入出發地與目的地
+start = input("請輸入出發地：")
+destination = input("請輸入目的地：")
+
+print("\n正在查詢交通資訊……")
+
+# 三、顯示交通方式
+print("\n========== 交通方式比較 ==========")
+print(f"出發地：{start}")
+print(f"目的地：{destination}")
+print("-" * 42)
+
+for option in transport_options:
+    print(
+        f"交通方式：{option['name']} | "
+        f"時間：{option['time']} 分鐘 | "
+        f"費用：{option['price']} 元"
+    )
+
+# 四、讓使用者選擇推薦條件
+print("\n========== 推薦條件 ==========")
+print("1. 最省錢")
+print("2. 最快速")
+print("3. 時間與費用折衷")
+
+choice = input("請選擇推薦條件（1、2 或 3）：")
+
+# 五、依照條件推薦交通方式
+if choice == "1":
+    recommended = min(
+        transport_options,
+        key=lambda x: x["price"]
+    )
+    reason = "費用最低"
+
+elif choice == "2":
+    recommended = min(
+        transport_options,
+        key=lambda x: x["time"]
+    )
+    reason = "所需時間最短"
+
+elif choice == "3":
+    # 將時間與費用標準化後，各占一半
+    max_time = max(x["time"] for x in transport_options)
+    max_price = max(x["price"] for x in transport_options)
+
+    recommended = min(
+        transport_options,
+        key=lambda x: (
+            x["time"] / max_time +
+            x["price"] / max_price
+        )
+    )
+    reason = "綜合考量時間與費用"
+
+else:
+    print("輸入錯誤，請重新執行程式並輸入 1、2 或 3。")
+    recommended = None
+
+# 六、顯示推薦結果
+if recommended is not None:
+    print("\n" + "=" * 42)
+    print("             系統推薦結果")
+    print("=" * 42)
+
+    print(f"推薦交通方式：{recommended['name']}")
+    print(f"預估時間：{recommended['time']} 分鐘")
+    print(f"預估費用：{recommended['price']} 元")
+    print(f"推薦原因：{reason}")
+
+    print("=" * 42)
+    print("感謝使用安全貓狸－一起行動！")
