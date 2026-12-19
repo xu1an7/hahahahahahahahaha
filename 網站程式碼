@@ -1,5 +1,3 @@
-
-%%writefile index.html
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -7,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>苗栗景點交通路線規劃</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
 <style>
 * { box-sizing: border-box; }
 body {
@@ -20,30 +17,31 @@ header {
   background: linear-gradient(135deg,#246b5c,#4c9b80);
   color: white;
   text-align: center;
-  padding: 30px 15px;
+  padding: 28px 15px;
 }
-header h1 { margin: 0 0 10px; }
+header h1 { margin: 0 0 8px; }
+header p { margin: 0; opacity: 0.92; }
 .container {
   max-width: 1000px;
-  margin: 25px auto;
+  margin: 22px auto;
   padding: 0 15px;
 }
 .panel {
   background: white;
   padding: 22px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
   border-radius: 15px;
   box-shadow: 0 4px 15px #00000010;
 }
 h2 { color: #286e5e; margin-top: 0; }
 label {
   display: block;
-  margin: 16px 0 8px;
+  margin: 14px 0 6px;
   font-weight: bold;
 }
 select {
   width: 100%;
-  padding: 13px;
+  padding: 12px;
   border: 1px solid #ccd8d2;
   border-radius: 9px;
   font-size: 16px;
@@ -65,36 +63,77 @@ button, .map-link {
   cursor: pointer;
 }
 button:hover, .map-link:hover { background: #1d5f50; }
-button:disabled { opacity: .6; }
+button:disabled { opacity: .6; cursor: not-allowed; }
 #map {
   width: 100%;
-  height: 460px;
+  height: 480px;
   border-radius: 12px;
+}
+.layer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: #f4f9f7;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.layer-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: normal;
+  cursor: pointer;
 }
 .result {
   margin-top: 18px;
-  padding: 15px;
+  padding: 16px;
   border-radius: 10px;
   background: #edf7f2;
-  line-height: 1.9;
+  line-height: 1.85;
 }
+.sub-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.box-carbon { background: #e9f7ef; border-left: 4px solid #2e8b57; }
+.box-camera { background: #fdf0ed; border-left: 4px solid #d94c38; }
+.box-along  { background: #fef7e6; border-left: 4px solid #d4941c; }
+.box-warn   { background: #f5effa; border-left: 4px solid #7e4ba6; }
 .note {
   font-size: 13px;
   color: #74817b;
   line-height: 1.7;
 }
 .hidden { display: none; }
+.camera-dot {
+  background: #d94c38;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #00000055;
+}
+.warn-dot {
+  background: #d4941c;
+  border: 2px solid white;
+  border-radius: 4px;
+  box-shadow: 0 0 6px #00000055;
+}
 @media(max-width:600px) {
   #map { height: 380px; }
   .panel { padding: 16px; }
 }
 </style>
 </head>
-
 <body>
+
 <header>
   <h1>苗栗景點交通路線規劃</h1>
-  <p>選擇地點，查看苗栗景點交通路線</p>
+  <p>36 個景點｜真實道路路線｜碳排放估算｜測速提醒｜施工/易塞｜順路推薦</p>
 </header>
 
 <div class="container">
@@ -110,143 +149,275 @@ button:disabled { opacity: .6; }
   <label for="mode">交通工具</label>
   <select id="mode">
     <option value="driving">🚗 開車</option>
+    <option value="motorcycle">🏍️ 機車 / 白牌（避開國道與快速道路提醒）</option>
     <option value="transit">🚌 大眾運輸</option>
     <option value="bicycling">🚲 騎自行車</option>
     <option value="walking">🚶 步行</option>
   </select>
 
-  <button id="searchBtn">搜尋實際路線</button>
+  <button id="searchBtn">搜尋實際路線與周邊資訊</button>
 
   <div id="result" class="result">
     請選擇出發地、目的地及交通工具。
   </div>
 
-  <a id="googleLink"
-     class="map-link hidden"
-     href="#"
-     target="_self">
-     📍 開啟 Google Maps 查看導航
+  <a id="googleLink" class="map-link hidden" href="#" target="_blank" rel="noopener">
+    📍 開啟 Google Maps 查看導航
   </a>
 
   <p class="note">
-    開車路線會由道路路線服務計算並顯示在下方地圖。
-    其他交通方式會連結 Google Maps 查詢實際路線。
+    開車與機車路線會依序向 OSRM 道路服務請求真實道路折線（不再以直線代替）；若外部路線服務暫時無法連線，請改點 Google Maps 導航。碳排放量係以一般燃油車平均值估算，僅供參考。
   </p>
 </section>
 
 <section class="panel">
   <h2>🗺️ 苗栗景點地圖</h2>
+  <div class="layer-controls">
+    <label><input type="checkbox" id="togglePlaces" checked> 景點標記（36）</label>
+    <label><input type="checkbox" id="toggleCameras" checked> 🔴 測速照相提醒</label>
+    <label><input type="checkbox" id="toggleWorks" checked> 🟠 施工 / 易塞熱點</label>
+  </div>
   <div id="map"></div>
   <p class="note">
-    地圖上的景點標記供位置參考。實際路線以路線服務及
-    Google Maps 當下提供的資料為準。
+    點擊地圖上的標記可查看名稱、限速或路段提醒。
   </p>
 </section>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 <script>
-const places = [
-  {name:"苑裡火車站",lat:24.4412,lng:120.6487},
-  {name:"通霄神社",lat:24.4890,lng:120.6780},
-  {name:"飛牛牧場",lat:24.4290,lng:120.7690},
-  {name:"好望角",lat:24.5730,lng:120.7580},
-  {name:"竹南火車站",lat:24.6850,lng:120.8790},
-  {name:"龍鳳漁港",lat:24.6990,lng:120.8580},
-  {name:"崎頂子母隧道",lat:24.7230,lng:120.8680},
-  {name:"龍騰斷橋",lat:24.3520,lng:120.7790},
-  {name:"勝興車站",lat:24.3900,lng:120.7830},
-  {name:"三義木雕博物館",lat:24.4090,lng:120.7660},
-  {name:"大湖酒莊",lat:24.4230,lng:120.8670},
-  {name:"泰安溫泉",lat:24.4570,lng:120.9780},
-  {name:"南庄老街",lat:24.6010,lng:120.9990},
-  {name:"向天湖",lat:24.5780,lng:121.0140},
-  {name:"明德水庫",lat:24.5690,lng:120.9350},
-  {name:"國立聯合大學（二坪山校區）",lat:24.5390,lng:120.8090},
-  {name:"苗栗火車站",lat:24.5700,lng:120.8210},
-  {name:"客家圓樓",lat:24.5710,lng:120.8270},
-  {name:"苗栗縣政府",lat:24.5640,lng:120.8210},
-  {name:"銅鑼茶廠",lat:24.4830,lng:120.7870}
+const placeGroups = [
+  {
+    group: "海線（苑裡 / 通霄 / 後龍 / 竹南）",
+    items: [
+      {name:"苑裡火車站", lat:24.4412, lng:120.6487},
+      {name:"苑裡山腳國小日治後期宿舍群", lat:24.4267, lng:120.6922},
+      {name:"藺草文化館", lat:24.4276, lng:120.6889},
+      {name:"通霄神社", lat:24.4890, lng:120.6780},
+      {name:"通霄精鹽廠觀光工廠", lat:24.5393, lng:120.7064},
+      {name:"白沙屯拱天宮", lat:24.5715, lng:120.7089},
+      {name:"飛牛牧場", lat:24.4290, lng:120.7690},
+      {name:"好望角", lat:24.5730, lng:120.7580},
+      {name:"後龍外埔漁港", lat:24.6512, lng:120.7717},
+      {name:"竹南火車站", lat:24.6850, lng:120.8790},
+      {name:"龍鳳漁港", lat:24.6990, lng:120.8580},
+      {name:"崎頂子母隧道", lat:24.7230, lng:120.8680}
+    ]
+  },
+  {
+    group: "山線（三義 / 銅鑼）",
+    items: [
+      {name:"龍騰斷橋", lat:24.3520, lng:120.7790},
+      {name:"勝興車站", lat:24.3900, lng:120.7830},
+      {name:"舊山線鐵道自行車（魚藤坪/勝興站）", lat:24.3547, lng:120.7745},
+      {name:"三義木雕博物館", lat:24.4090, lng:120.7660},
+      {name:"天空之城", lat:24.3376, lng:120.8124},
+      {name:"西湖渡假村", lat:24.4024, lng:120.7547},
+      {name:"銅鑼茶廠", lat:24.4830, lng:120.7870},
+      {name:"九華山天空步道", lat:24.4678, lng:120.7775},
+      {name:"銅鑼杭菊花田（九湖台地）", lat:24.4774, lng:120.7796}
+    ]
+  },
+  {
+    group: "苗栗市 / 頭份 / 造橋",
+    items: [
+      {name:"國立聯合大學（二坪山校區）", lat:24.5390, lng:120.8090},
+      {name:"苗栗火車站", lat:24.5700, lng:120.8210},
+      {name:"客家圓樓", lat:24.5710, lng:120.8270},
+      {name:"苗栗縣政府", lat:24.5640, lng:120.8210},
+      {name:"尚順育樂世界", lat:24.6897, lng:120.9056},
+      {name:"頭份後花園", lat:24.6775, lng:120.9165}
+    ]
+  },
+  {
+    group: "大湖 / 泰安 / 南庄 / 頭屋",
+    items: [
+      {name:"大湖酒莊", lat:24.4230, lng:120.8670},
+      {name:"汶水老街", lat:24.4555, lng:120.8768},
+      {name:"清安豆腐街（洗水坑老街）", lat:24.4446, lng:120.9165},
+      {name:"泰安溫泉", lat:24.4570, lng:120.9780},
+      {name:"明德水庫", lat:24.5690, lng:120.9350},
+      {name:"南庄老街", lat:24.6010, lng:120.9990},
+      {name:"向天湖", lat:24.5780, lng:121.0140},
+      {name:"蓬萊溪護魚步道", lat:24.5572, lng:120.9708},
+      {name:"神仙谷", lat:24.5446, lng:121.0285}
+    ]
+  }
 ];
 
+const places = [];
+placeGroups.forEach(g => g.items.forEach(item => places.push(item)));
+
+const speedCameras = [
+  {name:"台1線 通霄路段測速", limit:"70 km/h", lat:24.4875, lng:120.6772},
+  {name:"台1線 白沙屯/新埔路段", limit:"60 km/h", lat:24.5590, lng:120.7060},
+  {name:"台61線 西濱後龍/好望角段", limit:"90 km/h", lat:24.5810, lng:120.7330},
+  {name:"台13甲線 造橋/頭屋段", limit:"60 km/h", lat:24.6180, lng:120.8580},
+  {name:"台13線 苗栗/銅鑼段", limit:"60 km/h", lat:24.5130, lng:120.8020},
+  {name:"台13線 三義路段", limit:"50 km/h", lat:24.4140, lng:120.7685},
+  {name:"台3線 大湖路段", limit:"60 km/h", lat:24.4320, lng:120.8700},
+  {name:"台3線 獅潭/汶水段", limit:"60 km/h", lat:24.4850, lng:120.8920},
+  {name:"縣道140線 苑裡/三義段", limit:"60 km/h", lat:24.3950, lng:120.7050},
+  {name:"台1線 頭份/竹南段", limit:"60 km/h", lat:24.6960, lng:120.8840}
+];
+
+const roadAlerts = [
+  {name:"苗62線 泰安溫泉路段", desc:"山區偶有邊坡施工或落石管制，建議出發前確認即時路況。", lat:24.4480, lng:120.9460},
+  {name:"台3線 大湖草莓季熱點", desc:"假日及冬季採果期間車流量大，容易回堵，建議提早出發。", lat:24.4260, lng:120.8690},
+  {name:"南庄老街聯外道路（縣道124）", desc:"假日午後容易壅塞，停車位有限。", lat:24.5990, lng:120.9960},
+  {name:"縣道140線 三義段", desc:"砂石車與重機較多，行經彎道請留意速限與對向來車。", lat:24.3790, lng:120.7500},
+  {name:"白沙屯拱天宮周邊", desc:"假日及進香期間周邊常有交管與車潮。", lat:24.5720, lng:120.7105}
+];
+
+// 建立分組下拉選單
 const startSelect = document.getElementById("start");
 const endSelect = document.getElementById("end");
 
-places.forEach((place,index) => {
-  startSelect.add(new Option(place.name,index));
-  endSelect.add(new Option(place.name,index));
+let globalIndex = 0;
+placeGroups.forEach(group => {
+  const og1 = document.createElement("optgroup");
+  const og2 = document.createElement("optgroup");
+  og1.label = group.group;
+  og2.label = group.group;
+
+  group.items.forEach(item => {
+    og1.appendChild(new Option(item.name, globalIndex));
+    og2.appendChild(new Option(item.name, globalIndex));
+    globalIndex++;
+  });
+  startSelect.appendChild(og1);
+  endSelect.appendChild(og2);
 });
+startSelect.value = "0";  // 苑裡火車站
+endSelect.value = "21";   // 國立聯合大學（二坪山校區）
 
-startSelect.value = "0";
-endSelect.value = "15";
-
-const map = L.map("map").setView([24.55,120.83],10);
-
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-  attribution: '&copy; OpenStreetMap contributors',
+// 初始化地圖
+const map = L.map("map").setView([24.55, 120.84], 10);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors",
   maxZoom: 19
 }).addTo(map);
 
-places.forEach(place => {
-  L.marker([place.lat,place.lng])
-    .addTo(map)
-    .bindPopup(place.name);
+const placesLayer = L.layerGroup().addTo(map);
+const camerasLayer = L.layerGroup().addTo(map);
+const worksLayer = L.layerGroup().addTo(map);
+
+places.forEach(p => {
+  L.marker([p.lat, p.lng]).bindPopup("<b>📍 " + p.name + "</b>").addTo(placesLayer);
+});
+
+const cameraIcon = L.divIcon({ className: "camera-dot", iconSize: [14, 14] });
+speedCameras.forEach(c => {
+  L.marker([c.lat, c.lng], { icon: cameraIcon })
+    .bindPopup("<b>📷 " + c.name + "</b><br>速限：" + c.limit)
+    .addTo(camerasLayer);
+});
+
+const warnIcon = L.divIcon({ className: "warn-dot", iconSize: [14, 14] });
+roadAlerts.forEach(w => {
+  L.marker([w.lat, w.lng], { icon: warnIcon })
+    .bindPopup("<b>⚠️ " + w.name + "</b><br>" + w.desc)
+    .addTo(worksLayer);
+});
+
+document.getElementById("togglePlaces").addEventListener("change", e => {
+  e.target.checked ? map.addLayer(placesLayer) : map.removeLayer(placesLayer);
+});
+document.getElementById("toggleCameras").addEventListener("change", e => {
+  e.target.checked ? map.addLayer(camerasLayer) : map.removeLayer(camerasLayer);
+});
+document.getElementById("toggleWorks").addEventListener("change", e => {
+  e.target.checked ? map.addLayer(worksLayer) : map.removeLayer(worksLayer);
 });
 
 let routeLayer = null;
 let startMarker = null;
 let endMarker = null;
 
-function googleMapsUrl(start,end,mode) {
-  const origin = start.lat + "," + start.lng;
-  const destination = end.lat + "," + end.lng;
-  return "https://www.google.com/maps/dir/?api=1"
-    + "&origin=" + encodeURIComponent(origin)
-    + "&destination=" + encodeURIComponent(destination)
-    + "&travelmode=" + encodeURIComponent(mode);
-}
-
 function clearOldRoute() {
-  if(routeLayer) {
-    map.removeLayer(routeLayer);
-    routeLayer = null;
-  }
-  if(startMarker) {
-    map.removeLayer(startMarker);
-    startMarker = null;
-  }
-  if(endMarker) {
-    map.removeLayer(endMarker);
-    endMarker = null;
-  }
+  if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+  if (endMarker) { map.removeLayer(endMarker); endMarker = null; }
 }
 
-function showMarkers(start,end) {
-  startMarker = L.marker([start.lat,start.lng])
-    .addTo(map)
-    .bindPopup("出發地：" + start.name);
-
-  endMarker = L.marker([end.lat,end.lng])
-    .addTo(map)
-    .bindPopup("目的地：" + end.name);
+function showMarkers(start, end) {
+  startMarker = L.marker([start.lat, start.lng]).addTo(map).bindPopup("出發地：" + start.name);
+  endMarker = L.marker([end.lat, end.lng]).addTo(map).bindPopup("目的地：" + end.name);
 }
 
-async function getDrivingRoute(start,end) {
-  const url =
-    "https://router.project-osrm.org/route/v1/driving/"
-    + start.lng + "," + start.lat + ";"
-    + end.lng + "," + end.lat
-    + "?overview=full&geometries=geojson";
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) *
+            Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
 
-  const response = await fetch(url);
-  if(!response.ok) throw new Error("路線服務暫時無法連線");
-
-  const data = await response.json();
-  if(data.code !== "Ok" || !data.routes.length) {
-    throw new Error("找不到可用的道路路線");
+function isNearRoute(lat, lng, coords, maxKm) {
+  const step = Math.max(1, Math.floor(coords.length / 180));
+  for (let i = 0; i < coords.length; i += step) {
+    const [cLng, cLat] = coords[i];
+    if (haversineKm(lat, lng, cLat, cLng) <= maxKm) return true;
   }
-  return data.routes[0];
+  return false;
+}
+
+function googleMapsUrl(start, end, mode) {
+  const travelMode = mode === "motorcycle" ? "driving" : mode;
+  return "https://www.google.com/maps/dir/?api=1"
+    + "&origin=" + encodeURIComponent(start.lat + "," + start.lng)
+    + "&destination=" + encodeURIComponent(end.lat + "," + end.lng)
+    + "&travelmode=" + encodeURIComponent(travelMode);
+}
+
+// 雙 OSRM 備援，確保拿到真實道路幾何（絕不回傳直線）
+async function getDrivingRoute(start, end) {
+  const endpoints = [
+    "https://router.project-osrm.org/route/v1/driving/",
+    "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
+  ];
+
+  for (const base of endpoints) {
+    try {
+      const url = `${base}${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.code === "Ok" && data.routes?.length && data.routes[0].geometry?.coordinates?.length > 2) {
+        return data.routes[0];
+      }
+    } catch (_) {
+      // 嘗試下一個備援節點
+    }
+  }
+  throw new Error("目前無法取得真實道路路線，請稍後再試或改用 Google Maps 導航。");
+}
+
+function buildCarbonBox(distanceKm, mode) {
+  const carKg = distanceKm * 0.171;
+  const motoKg = distanceKm * 0.046;
+  const transitKg = distanceKm * 0.040;
+
+  if (mode === "driving") {
+    const trees = (carKg / 0.06).toFixed(0);
+    return `<div class="sub-box box-carbon">
+      <b>🌱 預估碳排放量（單趟 ${distanceKm.toFixed(1)} 公里）：</b><br>
+      • 🚗 小客車：約 <b>${carKg.toFixed(2)} kg CO₂</b>（約需 ${trees} 棵樹一天吸收）<br>
+      • 改搭大眾運輸或共乘可減少約 ${(carKg - transitKg).toFixed(2)} kg CO₂；改騎機車約 ${motoKg.toFixed(2)} kg CO₂。
+    </div>`;
+  }
+  if (mode === "motorcycle") {
+    return `<div class="sub-box box-carbon">
+      <b>🌱 預估碳排放量（單趟 ${distanceKm.toFixed(1)} 公里）：</b><br>
+      • 🏍️ 機車 / 白牌：約 <b>${motoKg.toFixed(2)} kg CO₂</b><br>
+      • 較小客車（約 ${carKg.toFixed(2)} kg CO₂）省下約 <b>${(carKg - motoKg).toFixed(2)} kg CO₂</b>。
+    </div>`;
+  }
+  return `<div class="sub-box box-carbon">
+    <b>🌱 低碳移動：</b>此交通方式碳排放極低（自行車／步行幾乎為 0），比開車更環保！
+  </div>`;
 }
 
 async function searchRoute() {
@@ -257,77 +428,93 @@ async function searchRoute() {
   const googleLink = document.getElementById("googleLink");
   const button = document.getElementById("searchBtn");
 
-  if(start.name === end.name) {
+  if (start.name === end.name) {
     result.textContent = "請選擇不同的出發地和目的地。";
     googleLink.classList.add("hidden");
     return;
   }
 
   clearOldRoute();
-  showMarkers(start,end);
-
-  const url = googleMapsUrl(start,end,mode);
-  googleLink.href = url;
+  showMarkers(start, end);
+  googleLink.href = googleMapsUrl(start, end, mode);
   googleLink.classList.remove("hidden");
+  map.fitBounds([[start.lat, start.lng], [end.lat, end.lng]], { padding: [35, 35] });
 
-  map.fitBounds(
-    [[start.lat,start.lng],[end.lat,end.lng]],
-    {padding:[35,35]}
-  );
+  button.disabled = true;
+  button.textContent = "正在計算真實道路路線...";
+  result.textContent = "正在取得道路幾何與周邊資訊，請稍候...";
 
-  if(mode === "driving") {
-    button.disabled = true;
-    button.textContent = "正在計算道路路線...";
-    result.textContent = "正在取得實際道路路線，請稍候。";
+  const modeNames = {
+    driving: "開車",
+    motorcycle: "機車 / 白牌",
+    transit: "大眾運輸",
+    bicycling: "騎自行車",
+    walking: "步行"
+  };
 
+  if (mode === "driving" || mode === "motorcycle") {
     try {
-      const route = await getDrivingRoute(start,end);
+      const route = await getDrivingRoute(start, end);
 
-      routeLayer = L.geoJSON(route.geometry,{
-        style:{color:"#e45e3c",weight:6,opacity:0.9}
+      routeLayer = L.geoJSON(route.geometry, {
+        style: { color: mode === "motorcycle" ? "#2563eb" : "#e45e3c", weight: 6, opacity: 0.92 }
       }).addTo(map);
+      map.fitBounds(routeLayer.getBounds(), { padding: [35, 35] });
 
-      map.fitBounds(routeLayer.getBounds(),{padding:[35,35]});
-
-      const km = (route.distance / 1000).toFixed(1);
+      const coords = route.geometry.coordinates;
+      const distanceKm = route.distance / 1000;
+      const km = distanceKm.toFixed(1);
       const minutes = Math.round(route.duration / 60);
 
-      result.innerHTML =
-        "<b>出發地：</b>" + start.name + "<br>" +
-        "<b>目的地：</b>" + end.name + "<br>" +
-        "<b>交通方式：</b>開車<br>" +
-        "<b>道路路線距離：</b>" + km + " 公里<br>" +
-        "<b>路線服務估計時間：</b>" + minutes + " 分鐘<br>" +
-        "已在地圖顯示道路路線。";
+      const carbonHtml = buildCarbonBox(distanceKm, mode);
 
-    } catch(error) {
+      const hitCameras = speedCameras.filter(c => isNearRoute(c.lat, c.lng, coords, 1.5));
+      const cameraHtml = hitCameras.length
+        ? `<div class="sub-box box-camera"><b>🔴 沿途測速照相提醒（${hitCameras.length} 處）：</b><br>${hitCameras.map(c => `• ${c.name}（限速 ${c.limit}）`).join("<br>")}</div>`
+        : `<div class="sub-box box-camera"><b>🔴 沿途測速照相提醒：</b>此路線附近未命中內建的固定測速點，仍請遵守速限。</div>`;
+
+      const alongPlaces = places
+        .filter(p => p.name !== start.name && p.name !== end.name && isNearRoute(p.lat, p.lng, coords, 2.5))
+        .slice(0, 5);
+      const alongHtml = alongPlaces.length
+        ? `<div class="sub-box box-along"><b>⭐ 順路景點推薦：</b>${alongPlaces.map(p => p.name).join("、")}</div>`
+        : "";
+
+      const hitAlerts = roadAlerts.filter(a => isNearRoute(a.lat, a.lng, coords, 2.0));
+      const alertHtml = hitAlerts.length
+        ? `<div class="sub-box box-warn"><b>⚠️ 施工 / 易塞路段提醒：</b><br>${hitAlerts.map(a => `• <b>${a.name}</b>：${a.desc}`).join("<br>")}</div>`
+        : "";
+
+      const motoNote = mode === "motorcycle"
+        ? `<br><b style="color:#1d4ed8;">🏍️ 機車提醒：</b>點開下方 Google Maps 後，請在「選項」勾選「避開高速公路」，避免被導上國道或台61線快速道路。`
+        : "";
+
       result.innerHTML =
-        "目前無法取得道路路線。<br>" +
-        "可能是路線服務暫時無法連線，請稍後再試。<br>" +
-        "你仍可使用下方 Google Maps 連結查看導航。";
-    } finally {
-      button.disabled = false;
-      button.textContent = "搜尋實際路線";
+        `<b>出發地：</b>${start.name}<br>` +
+        `<b>目的地：</b>${end.name}<br>` +
+        `<b>交通方式：</b>${modeNames[mode]}<br>` +
+        `<b>實際道路距離：</b>${km} 公里（轉折點數：${coords.length}）<br>` +
+        `<b>估計時間：</b>${minutes} 分鐘${motoNote}` +
+        carbonHtml + cameraHtml + alertHtml + alongHtml;
+    } catch (err) {
+      result.innerHTML =
+        `<b>無法取得真實道路路線：</b>${err.message}<br>為避免誤導，系統已取消繪製直線，請直接點選下方 Google Maps 導航。`;
     }
-
   } else {
-    const modeNames = {
-      transit:"大眾運輸",
-      bicycling:"騎自行車",
-      walking:"步行"
-    };
-
     result.innerHTML =
-      "<b>出發地：</b>" + start.name + "<br>" +
-      "<b>目的地：</b>" + end.name + "<br>" +
-      "<b>交通方式：</b>" + modeNames[mode] + "<br>" +
-      "請點選下方 Google Maps 按鈕查看實際路線。<br>" +
-      "目前網站沒有繪製未經計算的路線。";
+      `<b>出發地：</b>${start.name}<br>` +
+      `<b>目的地：</b>${end.name}<br>` +
+      `<b>交通方式：</b>${modeNames[mode]}<br>` +
+      `請點選下方 Google Maps 按鈕查看實際路線與班次。` +
+      buildCarbonBox(0, mode);
   }
+
+  button.disabled = false;
+  button.textContent = "搜尋實際路線與周邊資訊";
 }
 
-document.getElementById("searchBtn")
-  .addEventListener("click",searchRoute);
+document.getElementById("searchBtn").addEventListener("click", searchRoute);
 </script>
 </body>
 </html>
+
