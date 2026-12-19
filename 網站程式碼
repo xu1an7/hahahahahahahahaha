@@ -1,1 +1,333 @@
 
+%%writefile index.html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>苗栗景點交通路線規劃</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, "Noto Sans TC", sans-serif;
+  background: #f3f7f5;
+  color: #263b36;
+}
+header {
+  background: linear-gradient(135deg,#246b5c,#4c9b80);
+  color: white;
+  text-align: center;
+  padding: 30px 15px;
+}
+header h1 { margin: 0 0 10px; }
+.container {
+  max-width: 1000px;
+  margin: 25px auto;
+  padding: 0 15px;
+}
+.panel {
+  background: white;
+  padding: 22px;
+  margin-bottom: 22px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px #00000010;
+}
+h2 { color: #286e5e; margin-top: 0; }
+label {
+  display: block;
+  margin: 16px 0 8px;
+  font-weight: bold;
+}
+select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ccd8d2;
+  border-radius: 9px;
+  font-size: 16px;
+  background: white;
+}
+button, .map-link {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 9px;
+  background: #287c68;
+  color: white;
+  text-align: center;
+  font-size: 16px;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover, .map-link:hover { background: #1d5f50; }
+button:disabled { opacity: .6; }
+#map {
+  width: 100%;
+  height: 460px;
+  border-radius: 12px;
+}
+.result {
+  margin-top: 18px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #edf7f2;
+  line-height: 1.9;
+}
+.note {
+  font-size: 13px;
+  color: #74817b;
+  line-height: 1.7;
+}
+.hidden { display: none; }
+@media(max-width:600px) {
+  #map { height: 380px; }
+  .panel { padding: 16px; }
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>苗栗景點交通路線規劃</h1>
+  <p>選擇地點，查看苗栗景點交通路線</p>
+</header>
+
+<div class="container">
+<section class="panel">
+  <h2>📍 路線規劃</h2>
+
+  <label for="start">出發地</label>
+  <select id="start"></select>
+
+  <label for="end">目的地</label>
+  <select id="end"></select>
+
+  <label for="mode">交通工具</label>
+  <select id="mode">
+    <option value="driving">🚗 開車</option>
+    <option value="transit">🚌 大眾運輸</option>
+    <option value="bicycling">🚲 騎自行車</option>
+    <option value="walking">🚶 步行</option>
+  </select>
+
+  <button id="searchBtn">搜尋實際路線</button>
+
+  <div id="result" class="result">
+    請選擇出發地、目的地及交通工具。
+  </div>
+
+  <a id="googleLink"
+     class="map-link hidden"
+     href="#"
+     target="_self">
+     📍 開啟 Google Maps 查看導航
+  </a>
+
+  <p class="note">
+    開車路線會由道路路線服務計算並顯示在下方地圖。
+    其他交通方式會連結 Google Maps 查詢實際路線。
+  </p>
+</section>
+
+<section class="panel">
+  <h2>🗺️ 苗栗景點地圖</h2>
+  <div id="map"></div>
+  <p class="note">
+    地圖上的景點標記供位置參考。實際路線以路線服務及
+    Google Maps 當下提供的資料為準。
+  </p>
+</section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const places = [
+  {name:"苑裡火車站",lat:24.4412,lng:120.6487},
+  {name:"通霄神社",lat:24.4890,lng:120.6780},
+  {name:"飛牛牧場",lat:24.4290,lng:120.7690},
+  {name:"好望角",lat:24.5730,lng:120.7580},
+  {name:"竹南火車站",lat:24.6850,lng:120.8790},
+  {name:"龍鳳漁港",lat:24.6990,lng:120.8580},
+  {name:"崎頂子母隧道",lat:24.7230,lng:120.8680},
+  {name:"龍騰斷橋",lat:24.3520,lng:120.7790},
+  {name:"勝興車站",lat:24.3900,lng:120.7830},
+  {name:"三義木雕博物館",lat:24.4090,lng:120.7660},
+  {name:"大湖酒莊",lat:24.4230,lng:120.8670},
+  {name:"泰安溫泉",lat:24.4570,lng:120.9780},
+  {name:"南庄老街",lat:24.6010,lng:120.9990},
+  {name:"向天湖",lat:24.5780,lng:121.0140},
+  {name:"明德水庫",lat:24.5690,lng:120.9350},
+  {name:"國立聯合大學（二坪山校區）",lat:24.5390,lng:120.8090},
+  {name:"苗栗火車站",lat:24.5700,lng:120.8210},
+  {name:"客家圓樓",lat:24.5710,lng:120.8270},
+  {name:"苗栗縣政府",lat:24.5640,lng:120.8210},
+  {name:"銅鑼茶廠",lat:24.4830,lng:120.7870}
+];
+
+const startSelect = document.getElementById("start");
+const endSelect = document.getElementById("end");
+
+places.forEach((place,index) => {
+  startSelect.add(new Option(place.name,index));
+  endSelect.add(new Option(place.name,index));
+});
+
+startSelect.value = "0";
+endSelect.value = "15";
+
+const map = L.map("map").setView([24.55,120.83],10);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(map);
+
+places.forEach(place => {
+  L.marker([place.lat,place.lng])
+    .addTo(map)
+    .bindPopup(place.name);
+});
+
+let routeLayer = null;
+let startMarker = null;
+let endMarker = null;
+
+function googleMapsUrl(start,end,mode) {
+  const origin = start.lat + "," + start.lng;
+  const destination = end.lat + "," + end.lng;
+  return "https://www.google.com/maps/dir/?api=1"
+    + "&origin=" + encodeURIComponent(origin)
+    + "&destination=" + encodeURIComponent(destination)
+    + "&travelmode=" + encodeURIComponent(mode);
+}
+
+function clearOldRoute() {
+  if(routeLayer) {
+    map.removeLayer(routeLayer);
+    routeLayer = null;
+  }
+  if(startMarker) {
+    map.removeLayer(startMarker);
+    startMarker = null;
+  }
+  if(endMarker) {
+    map.removeLayer(endMarker);
+    endMarker = null;
+  }
+}
+
+function showMarkers(start,end) {
+  startMarker = L.marker([start.lat,start.lng])
+    .addTo(map)
+    .bindPopup("出發地：" + start.name);
+
+  endMarker = L.marker([end.lat,end.lng])
+    .addTo(map)
+    .bindPopup("目的地：" + end.name);
+}
+
+async function getDrivingRoute(start,end) {
+  const url =
+    "https://router.project-osrm.org/route/v1/driving/"
+    + start.lng + "," + start.lat + ";"
+    + end.lng + "," + end.lat
+    + "?overview=full&geometries=geojson";
+
+  const response = await fetch(url);
+  if(!response.ok) throw new Error("路線服務暫時無法連線");
+
+  const data = await response.json();
+  if(data.code !== "Ok" || !data.routes.length) {
+    throw new Error("找不到可用的道路路線");
+  }
+  return data.routes[0];
+}
+
+async function searchRoute() {
+  const start = places[Number(startSelect.value)];
+  const end = places[Number(endSelect.value)];
+  const mode = document.getElementById("mode").value;
+  const result = document.getElementById("result");
+  const googleLink = document.getElementById("googleLink");
+  const button = document.getElementById("searchBtn");
+
+  if(start.name === end.name) {
+    result.textContent = "請選擇不同的出發地和目的地。";
+    googleLink.classList.add("hidden");
+    return;
+  }
+
+  clearOldRoute();
+  showMarkers(start,end);
+
+  const url = googleMapsUrl(start,end,mode);
+  googleLink.href = url;
+  googleLink.classList.remove("hidden");
+
+  map.fitBounds(
+    [[start.lat,start.lng],[end.lat,end.lng]],
+    {padding:[35,35]}
+  );
+
+  if(mode === "driving") {
+    button.disabled = true;
+    button.textContent = "正在計算道路路線...";
+    result.textContent = "正在取得實際道路路線，請稍候。";
+
+    try {
+      const route = await getDrivingRoute(start,end);
+
+      routeLayer = L.geoJSON(route.geometry,{
+        style:{color:"#e45e3c",weight:6,opacity:0.9}
+      }).addTo(map);
+
+      map.fitBounds(routeLayer.getBounds(),{padding:[35,35]});
+
+      const km = (route.distance / 1000).toFixed(1);
+      const minutes = Math.round(route.duration / 60);
+
+      result.innerHTML =
+        "<b>出發地：</b>" + start.name + "<br>" +
+        "<b>目的地：</b>" + end.name + "<br>" +
+        "<b>交通方式：</b>開車<br>" +
+        "<b>道路路線距離：</b>" + km + " 公里<br>" +
+        "<b>路線服務估計時間：</b>" + minutes + " 分鐘<br>" +
+        "已在地圖顯示道路路線。";
+
+    } catch(error) {
+      result.innerHTML =
+        "目前無法取得道路路線。<br>" +
+        "可能是路線服務暫時無法連線，請稍後再試。<br>" +
+        "你仍可使用下方 Google Maps 連結查看導航。";
+    } finally {
+      button.disabled = false;
+      button.textContent = "搜尋實際路線";
+    }
+
+  } else {
+    const modeNames = {
+      transit:"大眾運輸",
+      bicycling:"騎自行車",
+      walking:"步行"
+    };
+
+    result.innerHTML =
+      "<b>出發地：</b>" + start.name + "<br>" +
+      "<b>目的地：</b>" + end.name + "<br>" +
+      "<b>交通方式：</b>" + modeNames[mode] + "<br>" +
+      "請點選下方 Google Maps 按鈕查看實際路線。<br>" +
+      "目前網站沒有繪製未經計算的路線。";
+  }
+}
+
+document.getElementById("searchBtn")
+  .addEventListener("click",searchRoute);
+</script>
+</body>
+</html>
